@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>АвтоМайстер — СТО та діагностика авто в Миколаєві</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-0: #0c0f14;
+      --bg-1: #141922;
+      --bg-card: #141922;
+      --border: #283140;
+      --text: #edf1f7;
+      --muted: #96a1b2;
+      --accent: #3d6b99;
+      --accent-soft: #5f8fc0;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background-color: var(--bg-0);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    /* Спокійний технічний фон із частинками без неону */
+    #ambientCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.68;
+    }
+
+    header, main, footer {
+      position: relative;
+      z-index: 1;
+    }
+
+    .grad-text {
+      color: #a8c7e6;
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-soft);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border: 1px solid #5282b3;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    }
+    .btn-primary:hover {
+      background-color: #4979aa;
+      border-color: var(--accent-soft);
+      transform: translateY(-1px);
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .day-btn {
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: #0f131b;
+      color: var(--text);
+      font-weight: 600;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+    .day-btn:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
+    .day-btn:not(:disabled):hover {
+      border-color: var(--accent-soft);
+    }
+    .day-btn.active {
+      background-color: var(--accent);
+      border-color: #7ca7d4;
+      color: #ffffff;
+    }
+
+    .slot-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: #0f131b;
+      color: var(--text);
+      font-size: 13px;
+      transition: border-color 0.18s ease, background-color 0.18s ease;
+    }
+    .slot-btn:hover {
+      border-color: var(--accent-soft);
+    }
+    .slot-btn.active {
+      background-color: var(--accent);
+      border-color: #7ca7d4;
+      color: #ffffff;
+    }
+
+    .hp {
+      position: absolute;
+      left: -9999px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #ambientCanvas { display: none; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .glass-card, .btn-primary, .day-btn, .slot-btn { transition: none; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#3d6b99]/40 selection:text-white">
+  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+
+  <!-- Навігаційна панель -->
+  <header class="sticky top-0 z-40 border-b border-[#283140] bg-[#0c0f14]/92 backdrop-blur-sm">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <a href="#" class="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-[#edf1f7]">
+        <svg class="h-6 w-6 shrink-0 text-[#5f8fc0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+        </svg>
+        <span>АвтоМайстер</span>
+      </a>
+      <nav class="hidden items-center gap-6 text-sm text-[#96a1b2] md:flex" aria-label="Основна навігація">
+        <a href="#services" class="transition-colors hover:text-[#edf1f7]">Послуги та ціни</a>
+        <a href="#booking" class="transition-colors hover:text-[#edf1f7]">Запис на бокс</a>
+        <a href="#reviews" class="transition-colors hover:text-[#edf1f7]">Відгуки</a>
+        <a href="#location" class="transition-colors hover:text-[#edf1f7]">Контакти</a>
+      </nav>
+      <a href="#booking" class="btn-primary rounded-lg px-4 py-2 text-sm font-medium text-white">
+        Записатися на СТО
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero-секція -->
+    <section class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-9 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
+      <div class="lg:col-span-7">
+        <div class="mb-4 inline-flex items-center gap-2 rounded-md border border-[#283140] bg-[#141922] px-3 py-1 text-xs font-medium text-[#96a1b2]">
+          <span>Миколаїв · Гарантія на роботи та запчастини 12 місяців</span>
+        </div>
+        <h1 class="text-4xl font-bold leading-[1.1] tracking-tight text-[#edf1f7] sm:text-5xl lg:text-[52px]">
+          Чесний автосервіс із <span class="grad-text">точною діагностикою</span> без черг
+        </h1>
+        <p class="mt-5 max-w-xl text-base text-[#96a1b2] sm:text-lg">
+          Планове ТО, ремонт ходової, комп’ютерна діагностика та підбір запчастин. Узгоджуємо кошторис до початку робіт і бронюємо підйомник під ваш час.
+        </p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="#booking" class="btn-primary rounded-lg px-5 py-3 text-sm font-medium text-white">
+            Забронювати підйомник
+          </a>
+          <a href="#services" class="rounded-lg border border-[#283140] bg-[#141922] px-5 py-3 text-sm font-medium text-[#edf1f7] transition hover:border-[#5f8fc0]">
+            Дивитись прайс
+          </a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div class="glass-card overflow-hidden p-2">
+          <img
+            src="https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1200&q=80"
+            alt="Сучасний бокс автосервісу АвтоМайстер"
+            loading="eager"
+            class="h-72 w-full rounded-lg object-cover sm:h-80"
+            onerror="this.onerror=null;this.src='https://placehold.co/1200x760/141922/96a1b2?text=AutoMaster+STO';"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Послуги та ціни з реальними фото -->
+    <section id="services" class="reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div class="mb-7">
+        <h2 class="text-2xl font-semibold tracking-tight text-[#edf1f7] sm:text-3xl">Основні послуги СТО</h2>
+        <p class="mt-1.5 text-sm text-[#96a1b2] sm:text-base">Фіксована вартість нормо-години та фотозвіт прихованих вузлів у месенджер</p>
+      </div>
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <article class="glass-card overflow-hidden p-4">
+          <img
+            src="https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=900&q=80"
+            alt="Планове ТО та заміна мастила в двигуні"
+            loading="lazy"
+            class="h-44 w-full rounded-lg object-cover"
+            onerror="this.onerror=null;this.src='https://placehold.co/900x500/141922/96a1b2?text=Engine+Service';"
+          />
+          <div class="pt-4">
+            <h3 class="text-lg font-medium text-[#edf1f7]">Планове ТО та заміна мастила</h3>
+            <p class="mt-1.5 text-2xl font-semibold text-[#a8c7e6]">від 900 грн</p>
+            <p class="mt-2 text-sm text-[#96a1b2]">Заміна моторного мастила, масляного, повітряного та салонного фільтрів + перевірка рідин.</p>
+          </div>
+        </article>
+
+        <article class="glass-card overflow-hidden p-4">
+          <img
+            src="https://images.unsplash.com/photo-1530046339160-ce3e530c7d2f?auto=format&fit=crop&w=900&q=80"
+            alt="Діагностика та ремонт ходової частини авто"
+            loading="lazy"
+            class="h-44 w-full rounded-lg object-cover"
+            onerror="this.onerror=null;this.src='https://placehold.co/900x500/141922/96a1b2?text=Suspension+Repair';"
+          />
+          <div class="pt-4">
+            <h3 class="text-lg font-medium text-[#edf1f7]">Діагностика та ремонт ходової</h3>
+            <p class="mt-1.5 text-2xl font-semibold text-[#a8c7e6]">від 600 грн</p>
+            <p class="mt-2 text-sm text-[#96a1b2]">Повний огляд підвіски на підйомнику, заміна амортизаторів, важелів, сайлентблоків та гальмівних колодок.</p>
+          </div>
+        </article>
+
+        <article class="glass-card overflow-hidden p-4">
+          <img
+            src="https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=900&q=80"
+            alt="Комп’ютерна діагностика електроніки автомобіля"
+            loading="lazy"
+            class="h-44 w-full rounded-lg object-cover"
+            onerror="this.onerror=null;this.src='https://placehold.co/900x500/141922/96a1b2?text=Computer+Diagnostics';"
+          />
+          <div class="pt-4">
+            <h3 class="text-lg font-medium text-[#edf1f7]">Комп’ютерна діагностика</h3>
+            <p class="mt-1.5 text-2xl font-semibold text-[#a8c7e6]">від 700 грн</p>
+            <p class="mt-2 text-sm text-[#96a1b2]">Сканування всіх електронних блоків, перевірка датчиків, паливної системи та скидання сервісних інтервалів.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Інтерактивний календар запису на бокс -->
+    <section id="booking" class="reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div class="mb-7">
+        <h2 class="text-2xl font-semibold tracking-tight text-[#edf1f7] sm:text-3xl">Онлайн-запис на сервіс</h2>
+        <p class="mt-1.5 text-sm text-[#96a1b2] sm:text-base">Оберіть зручний день (доступний запис на місяць уперед) та час заїзду в бокс (неділя — вихідний)</p>
+      </div>
+
+      <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div class="glass-card p-5 sm:p-6 lg:col-span-7">
+          <div class="mb-4 flex items-center justify-between gap-2">
+            <button type="button" id="prevMonth" class="rounded-lg border border-[#283140] bg-[#0f131b] px-3.5 py-2 text-sm font-medium text-[#edf1f7] transition hover:border-[#5f8fc0] disabled:opacity-40" aria-label="Попередній місяць">
+              ←
+            </button>
+            <strong id="monthLabel" class="text-base font-semibold text-[#edf1f7] sm:text-lg"></strong>
+            <button type="button" id="nextMonth" class="rounded-lg border border-[#283140] bg-[#0f131b] px-3.5 py-2 text-sm font-medium text-[#edf1f7] transition hover:border-[#5f8fc0]" aria-label="Наступний місяць">
+              →
+            </button>
+          </div>
+          <div id="calGrid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <form id="bookingForm" class="glass-card space-y-4 p-5 sm:p-6 lg:col-span-5" novalidate>
+          <input type="hidden" name="access_key" value="ВАШ_WEB3FORMS_ACCESS_KEY" />
+          <input type="hidden" name="subject" value="Новий запис на СТО АвтоМайстер" />
+          <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" />
+
+          <div>
+            <label for="service" class="mb-1.5 block text-sm font-medium text-[#edf1f7]">Тип робіт</label>
+            <select id="service" name="service" required class="w-full rounded-lg border border-[#283140] bg-[#0f131b] px-3.5 py-2.5 text-sm text-[#edf1f7] focus:border-[#5f8fc0] focus:outline-none">
+              <option value="Планове ТО (мастило + фільтри)">Планове ТО (мастило + фільтри)</option>
+              <option value="Діагностика ходової частини">Діагностика ходової частини (від 600 грн)</option>
+              <option value="Комп’ютерна діагностика">Комп’ютерна діагностика (від 700 грн)</option>
+              <option value="Заміна гальмівних колодок / дисків">Заміна гальмівних колодок / дисків</option>
+              <option value="Комплексний огляд авто перед купівлею">Комплексний огляд авто перед купівлею</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="text-sm text-[#96a1b2]">
+              Обраний час: <strong id="selectedSlotText" class="text-[#edf1f7]">не обрано</strong>
+            </div>
+            <div id="slotsWrap" class="mt-2.5 flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <label for="carModel" class="mb-1.5 block text-sm font-medium text-[#edf1f7]">Марка та модель авто</label>
+            <input id="carModel" name="carModel" type="text" maxlength="80" required placeholder="Volkswagen Passat B8 2.0 TDI" class="w-full rounded-lg border border-[#283140] bg-[#0f131b] px-3.5 py-2.5 text-sm text-[#edf1f7] placeholder:text-[#5c687a] focus:border-[#5f8fc0] focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="name" class="mb-1.5 block text-sm font-medium text-[#edf1f7]">Ваше ім’я</label>
+            <input id="name" name="name" type="text" maxlength="80" required placeholder="Сергій Кравченко" class="w-full rounded-lg border border-[#283140] bg-[#0f131b] px-3.5 py-2.5 text-sm text-[#edf1f7] placeholder:text-[#5c687a] focus:border-[#5f8fc0] focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="phone" class="mb-1.5 block text-sm font-medium text-[#edf1f7]">Телефон</label>
+            <input id="phone" name="phone" type="tel" maxlength="25" required placeholder="+380 (63) 000-00-00" class="w-full rounded-lg border border-[#283140] bg-[#0f131b] px-3.5 py-2.5 text-sm text-[#edf1f7] placeholder:text-[#5c687a] focus:border-[#5f8fc0] focus:outline-none" />
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn-primary w-full rounded-lg px-5 py-3 text-sm font-medium text-white disabled:opacity-60">
+            Підтвердити запис
+          </button>
+          <div id="statusMsg" role="status" aria-live="polite" class="min-h-[20px] text-sm"></div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Блок відгуків -->
+    <section id="reviews" class="reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div class="mb-7">
+        <h2 class="text-2xl font-semibold tracking-tight text-[#edf1f7] sm:text-3xl">Відгуки автовласників</h2>
+        <p class="mt-1.5 text-sm text-[#96a1b2] sm:text-base">Реальні враження клієнтів після планового обслуговування та ремонту</p>
+      </div>
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <article class="glass-card p-6">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm font-medium text-[#edf1f7]">Олег Мартиненко</strong>
+            <span class="text-xs text-[#96a1b2]">5.0 ★</span>
+          </div>
+          <p class="mt-3 text-sm text-[#96a1b2]">«Робив велике ТО та заміну передніх стійок на Skoda Octavia. Запчастини підібрали самі, ціну погодили наперед, без сюрпризів.»</p>
+        </article>
+        <article class="glass-card p-6">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm font-medium text-[#edf1f7]">Віталій Мороз</strong>
+            <span class="text-xs text-[#96a1b2]">5.0 ★</span>
+          </div>
+          <p class="mt-3 text-sm text-[#96a1b2]">«Зручно, що записався на конкретну годину через сайт — заїхав одразу на підйомник, за годину зробили діагностику та заміну колодок.»</p>
+        </article>
+        <article class="glass-card p-6">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm font-medium text-[#edf1f7]">Наталія Демченко</strong>
+            <span class="text-xs text-[#96a1b2]">4.9 ★</span>
+          </div>
+          <p class="mt-3 text-sm text-[#96a1b2]">«Перевіряли авто перед покупкою. Показали реальний стан ходової та помилки по блоках, завдяки чому зекономили на торзі.»</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Локація та графік роботи -->
+    <section id="location" class="reveal mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div class="mb-7">
+        <h2 class="text-2xl font-semibold tracking-tight text-[#edf1f7] sm:text-3xl">Локація та графік</h2>
+      </div>
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div class="glass-card overflow-hidden lg:col-span-8">
+          <iframe
+            title="Карта СТО в Миколаєві"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            src="https://www.google.com/maps?q=Mykolaiv,Ukraine&output=embed"
+            class="h-72 w-full border-0 sm:h-80"
+          ></iframe>
+        </div>
+        <div class="glass-card flex flex-col justify-between p-6 lg:col-span-4">
+          <div class="space-y-3">
+            <h3 class="text-lg font-medium text-[#edf1f7]">АвтоМайстер</h3>
+            <p class="text-sm text-[#96a1b2]">м. Миколаїв, вул. Космонавтів (приклад локації)</p>
+            <p class="text-sm text-[#96a1b2]">
+              Пн–Сб: 09:00 – 19:00<br />
+              Нд: вихідний
+            </p>
+          </div>
+          <p class="mt-6 text-sm font-medium text-[#a8c7e6]">Телефон: +380 (63) 000-00-00</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mt-10 border-t border-[#283140] py-7 text-center text-xs text-[#96a1b2] sm:text-sm">
+    © 2027 АвтоМайстер. Усі права захищено.
+  </footer>
+
+  <script>
+    (function () {
+      // Спокійний фоновий дрейф мікрочастинок без світіння
+      const canvas = document.getElementById("ambientCanvas");
+      const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (canvas && !prefersReduced) {
+        const ctx = canvas.getContext("2d");
+        let width = 0;
+        let height = 0;
+        let particles = [];
+
+        function resizeCanvas() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = window.innerWidth;
+          height = window.innerHeight;
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const count = Math.min(44, Math.max(18, Math.floor((width * height) / 36000)));
+          particles = Array.from({ length: count }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: 1 + Math.random() * 1.5,
+            vy: 0.14 + Math.random() * 0.25,
+            vx: (Math.random() - 0.5) * 0.14,
+            alpha: 0.14 + Math.random() * 0.2
+          }));
+        }
+
+        function stepParticles() {
+          ctx.clearRect(0, 0, width, height);
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.y += p.vy;
+            p.x += p.vx;
+            if (p.y > height + 8) {
+              p.y = -8;
+              p.x = Math.random() * width;
+            }
+            if (p.x < -8) p.x = width + 8;
+            if (p.x > width + 8) p.x = -8;
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(168, 199, 230, ${p.alpha})`;
+            ctx.fill();
+          }
+          requestAnimationFrame(stepParticles);
+        }
+
+        resizeCanvas();
+        window.addEventListener("resize", resizeCanvas, { passive: true });
+        requestAnimationFrame(stepParticles);
+      }
+
+      const MONTHS = [
+        "Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень",
+        "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень"
+      ];
+      const DOW = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+      const SLOTS = ["09:00", "11:00", "13:30", "15:30", "17:30"];
+      const COOLDOWN_MS = 15000;
+
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let viewYear = todayStart.getFullYear();
+      let viewMonth = todayStart.getMonth();
+      let selectedDate = null;
+      let selectedSlot = null;
+      let lastSubmitMs = 0;
+
+      const calGrid = document.getElementById("calGrid");
+      const monthLabel = document.getElementById("monthLabel");
+      const prevMonthBtn = document.getElementById("prevMonth");
+      const slotsWrap = document.getElementById("slotsWrap");
+      const selectedSlotText = document.getElementById("selectedSlotText");
+      const statusMsg = document.getElementById("statusMsg");
+
+      function formatIso(d) {
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${d.getFullYear()}-${m}-${day}`;
+      }
+
+      function updateSlotLabel() {
+        selectedSlotText.textContent =
+          selectedDate && selectedSlot ? `${selectedDate} о ${selectedSlot}` : "не обрано";
+      }
+
+      function renderSlots() {
+        slotsWrap.textContent = "";
+        SLOTS.forEach((slot) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "slot-btn" + (selectedSlot === slot ? " active" : "");
+          btn.textContent = slot;
+          btn.addEventListener("click", () => {
+            selectedSlot = slot;
+            updateSlotLabel();
+            renderSlots();
+          });
+          slotsWrap.appendChild(btn);
+        });
+      }
+
+      function renderCalendar() {
+        calGrid.textContent = "";
+        monthLabel.textContent = `${MONTHS[viewMonth]} ${viewYear}`;
+
+        const minMonthIndex = todayStart.getFullYear() * 12 + todayStart.getMonth();
+        const curMonthIndex = viewYear * 12 + viewMonth;
+        prevMonthBtn.disabled = curMonthIndex <= minMonthIndex;
+
+        DOW.forEach((label) => {
+          const el = document.createElement("div");
+          el.className = "pb-1 text-center text-xs font-medium text-[#96a1b2]";
+          el.textContent = label;
+          calGrid.appendChild(el);
+        });
+
+        const firstDay = new Date(viewYear, viewMonth, 1);
+        const offset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+        for (let i = 0; i < offset; i++) {
+          calGrid.appendChild(document.createElement("div"));
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const current = new Date(viewYear, viewMonth, day);
+          const iso = formatIso(current);
+          const isSunday = current.getDay() === 0;
+          const isPast = current < todayStart;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "day-btn" + (selectedDate === iso ? " active" : "");
+          btn.textContent = String(day);
+          btn.disabled = isPast || isSunday;
+          btn.addEventListener("click", () => {
+            selectedDate = iso;
+            updateSlotLabel();
+            renderCalendar();
+          });
+          calGrid.appendChild(btn);
+        }
+      }
+
+      prevMonthBtn.addEventListener("click", () => {
+        const minMonthIndex = todayStart.getFullYear() * 12 + todayStart.getMonth();
+        const curMonthIndex = viewYear * 12 + viewMonth;
+        if (curMonthIndex <= minMonthIndex) return;
+        viewMonth -= 1;
+        if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+        renderCalendar();
+      });
+
+      document.getElementById("nextMonth").addEventListener("click", () => {
+        viewMonth += 1;
+        if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+        renderCalendar();
+      });
+
+      // Плавна поява секцій при прокручуванні
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("is-visible");
+                io.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12 }
+        );
+        document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+      } else {
+        document.querySelectorAll(".reveal").forEach((el) => el.classList.add("is-visible"));
+      }
+
+      // Відправка форми запису на СТО через Web3Forms
+      const form = document.getElementById("bookingForm");
+      const submitBtn = document.getElementById("submitBtn");
+
+      function setStatus(text, isError) {
+        statusMsg.textContent = text;
+        statusMsg.className = "min-h-[20px] text-sm " + (isError ? "text-rose-400" : "text-[#a8c7e6]");
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const hp = form.querySelector('input[name="botcheck"]');
+        if (hp && hp.checked) return;
+
+        if (Date.now() - lastSubmitMs < COOLDOWN_MS) {
+          setStatus("Зачекайте кілька секунд перед повторною відправкою.", true);
+          return;
+        }
+
+        const carModel = form.carModel.value.trim();
+        const name = form.name.value.trim();
+        const phone = form.phone.value.trim();
+        const phoneValid = /^[+\d()\s-]{9,22}$/.test(phone);
+
+        if (!selectedDate || !selectedSlot) {
+          setStatus("Оберіть дату та час у календарі.", true);
+          return;
+        }
+        if (carModel.length < 2 || name.length < 2 || !phoneValid) {
+          setStatus("Перевірте марку авто, ім’я та номер телефону.", true);
+          return;
+        }
+
+        const accessKey = form.access_key.value.trim();
+        if (!accessKey || accessKey.startsWith("ВАШ_")) {
+          setStatus(`Демо-підтвердження: запис для ${carModel} на ${selectedDate} о ${selectedSlot} зафіксовано.`, false);
+          lastSubmitMs = Date.now();
+          return;
+        }
+
+        submitBtn.disabled = true;
+        try {
+          const payload = {
+            access_key: accessKey,
+            subject: form.subject.value,
+            car_model: carModel,
+            name,
+            phone,
+            service: form.service.value,
+            appointment_date: selectedDate,
+            appointment_time: selectedSlot
+          };
+          const res = await fetch("https://api.web3forms.com/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            lastSubmitMs = Date.now();
+            setStatus(`Заявку на ${selectedDate} (${selectedSlot}) надіслано.`, false);
+            form.reset();
+            selectedSlot = null;
+            updateSlotLabel();
+            renderSlots();
+          } else {
+            throw new Error("submit_failed");
+          }
+        } catch {
+          setStatus("Не вдалося надіслати заявку. Спробуйте пізніше або зателефонуйте.", true);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      renderCalendar();
+      renderSlots();
+    })();
+  </script>
+</body>
+</html>
